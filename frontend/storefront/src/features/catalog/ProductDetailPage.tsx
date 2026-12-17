@@ -2,19 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  BadgeCheck,
   ChevronRight,
   Heart,
   MapPin,
   Minus,
+  Package,
   Plus,
   Share2,
-  Star,
+  Store,
   Truck,
 } from "lucide-react";
 import type { Product, ShippingRate } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
-import { getProductImage } from "../../utils/productImages";
 import { Button } from "../../components/ui/primitives";
 
 interface ProductDetailPageProps {
@@ -28,39 +27,6 @@ interface ProductDetailPageProps {
   onBuyNow: (product: Product, quantity: number) => Promise<void>;
   onShareCopied: () => void;
 }
-
-const SAMPLE_REVIEWS = [
-  {
-    buyer: "Hendra Gunawan",
-    rating: 5,
-    date: "09 Des 2026",
-    variant: "Standard",
-    text: "Build quality solid, packing bubble wrap tebal, pengiriman cepat sampai Jakarta Selatan.",
-  },
-  {
-    buyer: "Citra Lestari",
-    rating: 5,
-    date: "06 Des 2026",
-    variant: "Standard",
-    text: "Barang original sesuai deskripsi, langsung dipakai kerja seharian nyaman.",
-  },
-  {
-    buyer: "Dimas Pratama",
-    rating: 4,
-    date: "03 Des 2026",
-    variant: "Standard",
-    text: "Respon penjual cepat, dus aman tidak penyok.",
-  },
-];
-
-const SOLD_COUNTS: Record<string, string> = {
-  prd_001: "240+ terjual",
-  prd_002: "510+ terjual",
-  prd_003: "180+ terjual",
-  prd_004: "95+ terjual",
-  prd_005: "130+ terjual",
-  prd_006: "620+ terjual",
-};
 
 export function ProductDetailPage({
   products,
@@ -125,9 +91,7 @@ export function ProductDetailPage({
   }
 
   const wished = wishlist.includes(product.id);
-  const imgSrc = getProductImage(product);
-  const soldLabel = SOLD_COUNTS[product.id] ?? "80+ terjual";
-  const cheapestRate = rates.length > 0 ? Math.min(...rates.map((r) => r.cost_idr)) : 18000;
+  const cheapestRate = rates.length > 0 ? Math.min(...rates.map((r) => r.cost_idr)) : null;
   const maxQty = Math.max(1, product.stock);
 
   const handleShare = async () => {
@@ -156,10 +120,10 @@ export function ProductDetailPage({
 
       {/* Main 3-Column PDP Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-        {/* Column 1: Product Media */}
+        {/* Column 1: Product Media Placeholder */}
         <div className="lg:col-span-4 space-y-3">
-          <div className="relative aspect-square overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
-            <img src={imgSrc} alt={product.name} className="h-full w-full object-cover" />
+          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F4F5F7] text-[#9CA3AF]">
+            <Package className="h-14 w-14" strokeWidth={1.25} />
             {product.stock <= 5 && product.stock > 0 && (
               <span className="absolute left-3 top-3 rounded-md bg-[#FEF3C7] px-2 py-1 text-[11px] font-bold text-[#B45309]">
                 Sisa {product.stock}
@@ -177,15 +141,7 @@ export function ProductDetailPage({
         <div className="lg:col-span-5 space-y-5">
           <div className="space-y-2">
             <h1 className="text-xl font-bold leading-snug text-[#111827]">{product.name}</h1>
-            <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#6B7280]">
-              <span>{soldLabel}</span>
-              <span>·</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-[#111827]">
-                <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
-                4.9
-                <span className="font-normal text-[#6B7280]">({SAMPLE_REVIEWS.length} ulasan)</span>
-              </span>
-            </div>
+            <div className="text-xs text-[#6B7280]">{product.category}</div>
             <div className="pt-1 text-3xl font-extrabold tabular-nums text-[#111827]">
               {formatIDR(product.price_idr)}
             </div>
@@ -198,7 +154,7 @@ export function ProductDetailPage({
                 [
                   ["detail", "Detail"],
                   ["spec", "Spesifikasi"],
-                  ["reviews", `Ulasan (${SAMPLE_REVIEWS.length})`],
+                  ["reviews", "Ulasan (0)"],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -219,8 +175,6 @@ export function ProductDetailPage({
             {infoTab === "detail" && (
               <div className="space-y-3 pt-4 text-xs">
                 <dl className="grid grid-cols-2 gap-y-2 text-[#4B5563]">
-                  <dt className="text-[#6B7280]">Kondisi</dt>
-                  <dd className="font-medium text-[#111827]">Baru</dd>
                   <dt className="text-[#6B7280]">Min. Pemesanan</dt>
                   <dd className="font-medium text-[#111827]">1 Buah</dd>
                   <dt className="text-[#6B7280]">Kategori</dt>
@@ -229,7 +183,7 @@ export function ProductDetailPage({
                   <dd className="font-mono text-[#111827]">{product.id}</dd>
                 </dl>
                 <p className="border-t border-[#F3F4F6] pt-3 leading-relaxed text-[#374151]">
-                  {product.description}
+                  {product.description || "Belum ada deskripsi produk."}
                 </p>
               </div>
             )}
@@ -239,10 +193,8 @@ export function ProductDetailPage({
                 {[
                   ["Kode Produk", product.id],
                   ["Kategori", product.category],
-                  ["Kondisi", "Baru · Segel Original"],
-                  ["Garansi", "Resmi 12 Bulan"],
                   ["Stok Tersedia", `${product.stock} unit`],
-                  ["Asal Pengiriman", "Jakarta Selatan"],
+                  ["Merchant ID", product.merchant_id],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4 py-2.5">
                     <dt className="text-[#6B7280]">{k}</dt>
@@ -253,21 +205,8 @@ export function ProductDetailPage({
             )}
 
             {infoTab === "reviews" && (
-              <div className="divide-y divide-[#F3F4F6] pt-2">
-                {SAMPLE_REVIEWS.map((r, i) => (
-                  <div key={i} className="space-y-1.5 py-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-[#111827]">{r.buyer}</span>
-                      <span className="text-[11px] text-[#9CA3AF]">{r.date}</span>
-                    </div>
-                    <div className="flex items-center gap-0.5 text-[#F59E0B]">
-                      {Array.from({ length: r.rating }).map((_, idx) => (
-                        <Star key={idx} className="h-3 w-3 fill-current" />
-                      ))}
-                    </div>
-                    <p className="leading-relaxed text-[#4B5563]">{r.text}</p>
-                  </div>
-                ))}
+              <div className="py-8 text-center text-xs text-[#6B7280]">
+                Belum ada ulasan untuk produk ini.
               </div>
             )}
           </div>
@@ -275,49 +214,36 @@ export function ProductDetailPage({
           {/* Merchant Info */}
           <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111827] text-xs font-bold text-white">
-                NT
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#111827] text-white">
+                <Store className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <BadgeCheck className="h-4 w-4 shrink-0 text-[#00AA5B]" />
-                  <span className="truncate text-sm font-bold text-[#111827]">Nusantara Tech Official</span>
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#6B7280]">
-                  <span>Jakarta Selatan</span>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-0.5 font-semibold text-[#374151]">
-                    <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" /> 4.9
-                  </span>
-                  <span>·</span>
-                  <span>Proses ±2 jam</span>
-                </div>
+                <div className="truncate text-sm font-bold text-[#111827]">Toko ({product.merchant_id})</div>
+                <div className="mt-0.5 text-[11px] text-[#6B7280]">Penjual terdaftar di NusaMart</div>
               </div>
             </div>
           </div>
 
           {/* Shipping Estimate */}
-          <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 space-y-2 text-xs">
-            <div className="font-bold text-[#111827]">Pengiriman</div>
-            <div className="flex items-center gap-2 text-[#4B5563]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
-              <span>
-                Dikirim dari <strong className="font-semibold text-[#111827]">Jakarta Selatan</strong>
-                {primaryCity ? (
-                  <>
-                    {" "}
-                    ke <strong className="font-semibold text-[#111827]">{primaryCity}</strong>
-                  </>
-                ) : null}
-              </span>
+          {cheapestRate !== null && (
+            <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 space-y-2 text-xs">
+              <div className="font-bold text-[#111827]">Pengiriman</div>
+              {primaryCity && (
+                <div className="flex items-center gap-2 text-[#4B5563]">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
+                  <span>
+                    Tujuan <strong className="font-semibold text-[#111827]">{primaryCity}</strong>
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center gap-2 text-[#4B5563]">
+                <Truck className="h-3.5 w-3.5 shrink-0 text-[#00AA5B]" />
+                <span>
+                  Ongkir mulai <strong className="font-semibold text-[#111827]">{formatIDR(cheapestRate)}</strong>
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-[#4B5563]">
-              <Truck className="h-3.5 w-3.5 shrink-0 text-[#00AA5B]" />
-              <span>
-                Ongkir Reguler mulai <strong className="font-semibold text-[#111827]">{formatIDR(cheapestRate)}</strong> · Estimasi tiba 1–3 hari
-              </span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Column 3: Sticky Purchase Card */}
@@ -356,7 +282,7 @@ export function ProductDetailPage({
               <input
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Contoh: warna hitam, packing kayu"
+                placeholder="Catatan untuk penjual"
                 className="h-9 w-full rounded-lg border border-[#D0D5DD] px-3 text-xs text-[#111827] placeholder:text-[#9CA3AF] focus:border-[#00AA5B] focus:outline-none"
               />
             ) : (
@@ -442,13 +368,8 @@ export function ProductDetailPage({
                 to={`/product/${p.id}`}
                 className="group flex flex-col overflow-hidden rounded-lg border border-[#E5E7EB] bg-white transition-colors hover:border-[#9CA3AF]"
               >
-                <div className="aspect-square overflow-hidden bg-[#F4F5F7]">
-                  <img
-                    src={getProductImage(p)}
-                    alt={p.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
+                <div className="flex aspect-square items-center justify-center bg-[#F4F5F7] text-[#9CA3AF]">
+                  <Package className="h-8 w-8" strokeWidth={1.5} />
                 </div>
                 <div className="p-3 space-y-1">
                   <div className="line-clamp-2 text-xs font-medium text-[#111827]">{p.name}</div>

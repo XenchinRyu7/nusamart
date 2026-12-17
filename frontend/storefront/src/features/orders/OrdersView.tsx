@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, BadgeCheck, Star, Truck } from "lucide-react";
+import { AlertTriangle, Package, Star, Store, Truck } from "lucide-react";
 import type { Order, Payment, Shipment } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
-import { getProductImage } from "../../utils/productImages";
 import { Badge, Button } from "../../components/ui/primitives";
 import { OrderTimeline } from "../../components/ui/OrderTimeline";
 
@@ -135,7 +134,10 @@ export function OrdersView({
       )}
 
       {!loading && !error && filtered.length === 0 && (
-        <div className="rounded-lg border border-[#E5E7EB] bg-white p-10 text-center space-y-1.5">
+        <div className="rounded-xl border border-[#E5E7EB] bg-white p-12 text-center space-y-2">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#F3F4F6] text-[#9CA3AF]">
+            <Package className="h-5 w-5" />
+          </div>
           <p className="text-sm font-semibold text-[#111827]">Belum ada transaksi</p>
           <p className="text-xs text-[#6B7280]">Transaksi pada kategori ini akan muncul di sini.</p>
         </div>
@@ -146,7 +148,6 @@ export function OrdersView({
           {filtered.map((o) => {
             const pay = payments.find((p) => p.order_id === o.id);
             const ship = shipments.find((s) => s.order_id === o.id);
-            const imgSrc = getProductImage({ id: o.product_id, name: o.product_name, category: "" });
             const canReview = (o.status === "DELIVERED" || o.status === "COMPLETED") && !reviewedIds.includes(o.id);
             const canComplain = (o.status === "SHIPPED" || o.status === "DELIVERED") && !complainedIds.includes(o.id);
 
@@ -156,8 +157,8 @@ export function OrdersView({
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F4F6] px-4 py-2.5 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 font-semibold text-[#111827]">
-                      <BadgeCheck className="h-3.5 w-3.5 text-[#00AA5B]" />
-                      Nusantara Tech
+                      <Store className="h-3.5 w-3.5 text-[#00AA5B]" />
+                      {o.merchant_id || "Toko"}
                     </span>
                     <span className="text-[#D0D5DD]">·</span>
                     <span className="font-mono text-[11px] text-[#6B7280]">{o.id}</span>
@@ -174,12 +175,11 @@ export function OrdersView({
                 <div className="p-4 space-y-3">
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div className="flex items-start gap-3">
-                      <Link to={`/product/${o.product_id}`} className="shrink-0">
-                        <img
-                          src={imgSrc}
-                          alt={o.product_name}
-                          className="h-14 w-14 rounded-md border border-[#E5E7EB] object-cover bg-[#F4F5F7]"
-                        />
+                      <Link
+                        to={`/product/${o.product_id}`}
+                        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-[#E5E7EB] bg-[#F4F5F7] text-[#9CA3AF]"
+                      >
+                        <Package className="h-5 w-5" />
                       </Link>
                       <div className="space-y-1">
                         <Link

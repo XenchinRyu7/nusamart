@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { Package } from "lucide-react";
 import type { Product } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
-import { getProductImage } from "../../utils/productImages";
 import { Badge, Button, Card, Input } from "../../components/ui/primitives";
 
 interface MitraInventoryTabProps {
@@ -20,10 +20,10 @@ interface MitraInventoryTabProps {
 export function MitraInventoryTab({ products, onCreate, onUpdate, onDelete }: MitraInventoryTabProps) {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("Electronics");
+  const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("250000");
-  const [stock, setStock] = useState("15");
+  const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const [editingId, setEditingId] = useState("");
@@ -35,14 +35,17 @@ export function MitraInventoryTab({ products, onCreate, onUpdate, onDelete }: Mi
     setSubmitting(true);
     try {
       await onCreate({
-        name,
-        category,
-        description,
+        name: name.trim(),
+        category: category.trim() || "Umum",
+        description: description.trim(),
         price_idr: Number(price),
         stock: Number(stock),
       });
       setName("");
+      setCategory("");
       setDescription("");
+      setPrice("");
+      setStock("");
       setShowForm(false);
     } finally {
       setSubmitting(false);
@@ -76,25 +79,25 @@ export function MitraInventoryTab({ products, onCreate, onUpdate, onDelete }: Mi
               <label htmlFor="mitra-name" className="mb-1 block text-xs font-semibold text-stone-700">
                 Nama Produk
               </label>
-              <Input id="mitra-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Monitor Light Bar Pro" />
+              <Input id="mitra-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama produk" />
             </div>
             <div>
               <label htmlFor="mitra-cat" className="mb-1 block text-xs font-semibold text-stone-700">
                 Kategori
               </label>
-              <Input id="mitra-cat" required value={category} onChange={(e) => setCategory(e.target.value)} />
+              <Input id="mitra-cat" required value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Kategori" />
             </div>
             <div>
               <label htmlFor="mitra-stock" className="mb-1 block text-xs font-semibold text-stone-700">
                 Stok Awal
               </label>
-              <Input id="mitra-stock" type="number" min="0" required value={stock} onChange={(e) => setStock(e.target.value)} />
+              <Input id="mitra-stock" type="number" min="0" required value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" />
             </div>
             <div>
               <label htmlFor="mitra-price" className="mb-1 block text-xs font-semibold text-stone-700">
                 Harga (IDR)
               </label>
-              <Input id="mitra-price" type="number" min="1000" required value={price} onChange={(e) => setPrice(e.target.value)} />
+              <Input id="mitra-price" type="number" min="1000" required value={price} onChange={(e) => setPrice(e.target.value)} placeholder="100000" />
             </div>
             <div>
               <label htmlFor="mitra-desc" className="mb-1 block text-xs font-semibold text-stone-700">
@@ -116,8 +119,9 @@ export function MitraInventoryTab({ products, onCreate, onUpdate, onDelete }: Mi
 
       <Card className="overflow-hidden">
         {products.length === 0 ? (
-          <div className="p-8 text-center text-xs text-stone-600">
-            Toko Anda belum memiliki produk. Klik Tambah Produk Baru untuk mulai berjualan.
+          <div className="p-10 text-center space-y-1.5">
+            <p className="text-sm font-semibold text-[#111827]">Belum ada produk</p>
+            <p className="text-xs text-[#6B7280]">Klik Tambah Produk untuk mulai mengisi katalog toko Anda.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -140,11 +144,9 @@ export function MitraInventoryTab({ products, onCreate, onUpdate, onDelete }: Mi
                       <td className="px-4 py-3 font-mono text-[#6B7280]">{p.id}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={getProductImage(p)}
-                            alt={p.name}
-                            className="h-10 w-10 rounded-lg border border-[#E5E7EB] object-cover bg-[#F4F5F7] shrink-0"
-                          />
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-[#F4F5F7] text-[#9CA3AF]">
+                            <Package className="h-4 w-4" />
+                          </span>
                           <div>
                             <div className="font-semibold text-[#111827]">{p.name}</div>
                             <div className="text-[11px] text-[#6B7280]">{p.category}</div>

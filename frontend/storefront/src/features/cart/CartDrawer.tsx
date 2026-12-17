@@ -1,10 +1,8 @@
 import { useEffect } from "react";
-import { Ticket, Trash2, X } from "lucide-react";
+import { Package, Trash2, X } from "lucide-react";
 import type { Cart, ShippingRate } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
-import { getProductImage } from "../../utils/productImages";
 import { Button } from "../../components/ui/primitives";
-import { STOREFRONT_VOUCHERS } from "../catalog/CatalogView";
 
 interface CartDrawerProps {
   open: boolean;
@@ -12,14 +10,11 @@ interface CartDrawerProps {
   rates: ShippingRate[];
   selectedCourier: string;
   selectedPayment: string;
-  claimedVouchers: string[];
-  appliedVoucher: string;
   submitting: boolean;
   onSelectCourier: (code: string) => void;
   onSelectPayment: (method: string) => void;
-  onSelectVoucher: (code: string) => void;
   onRemoveItem: (productId: string) => void;
-  onCheckout: (discountIdr: number) => void;
+  onCheckout: () => void;
   onClose: () => void;
 }
 
@@ -29,12 +24,9 @@ export function CartDrawer({
   rates,
   selectedCourier,
   selectedPayment,
-  claimedVouchers,
-  appliedVoucher,
   submitting,
   onSelectCourier,
   onSelectPayment,
-  onSelectVoucher,
   onRemoveItem,
   onCheckout,
   onClose,
@@ -50,18 +42,10 @@ export function CartDrawer({
 
   if (!open) return null;
 
-  const rate = rates.find((r) => r.code === selectedCourier);
-  const shippingCost = rate?.cost_idr ?? 18000;
+  const rate = rates.find((r) => r.code === selectedCourier) ?? rates[0];
+  const shippingCost = rate?.cost_idr ?? 0;
   const subtotal = cart?.total_idr ?? 0;
-
-  const activeVoucherObj = STOREFRONT_VOUCHERS.find((v) => v.code === appliedVoucher);
-  const voucherEligible = Boolean(activeVoucherObj && subtotal >= activeVoucherObj.minSpend);
-  const discountIdr = voucherEligible && activeVoucherObj
-    ? activeVoucherObj.kind === "shipping"
-      ? Math.min(shippingCost, activeVoucherObj.discountIdr)
-      : activeVoucherObj.discountIdr
-    : 0;
-  const grandTotal = Math.max(0, subtotal + shippingCost - discountIdr);
+  const grandTotal = subtotal + shippingCost;
 
   return (
     <div
@@ -92,11 +76,9 @@ export function CartDrawer({
                 {cart.items.map((item) => (
                   <li key={item.product_id} className="flex items-center justify-between gap-3 p-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={getProductImage({ id: item.product_id, name: item.product_name, category: "" })}
-                        alt={item.product_name}
-                        className="h-11 w-11 shrink-0 rounded border border-[#E5E7EB] object-cover bg-[#F4F5F7]"
-                      />
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-[#E5E7EB] bg-[#F4F5F7] text-[#9CA3AF]">
+                        <Package className="h-4 w-4" />
+                      </span>
                       <div className="min-w-0">
                         <div className="truncate text-xs font-semibold text-[#111827]">{item.product_name}</div>
                         <div className="text-xs text-[#6B7280] tabular-nums">
@@ -116,77 +98,37 @@ export function CartDrawer({
                 ))}
               </ul>
 
-              {/* Voucher Selection */}
-              <fieldset className="space-y-2 border-t border-[#E5E7EB] pt-4">
-                <legend className="flex items-center gap-1.5 text-xs font-semibold text-[#374151]">
-                  <Ticket className="h-3.5 w-3.5 text-[#00AA5B]" />
-                  <span>Voucher Promo</span>
-                </legend>
-                <div className="space-y-1.5">
-                  {STOREFRONT_VOUCHERS.map((v) => {
-                    const isClaimed = claimedVouchers.includes(v.code);
-                    const eligible = subtotal >= v.minSpend;
-                    const selected = appliedVoucher === v.code;
-                    return (
-                      <button
-                        key={v.code}
-                        type="button"
-                        disabled={!eligible}
-                        onClick={() => onSelectVoucher(selected ? "" : v.code)}
-                        className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                          selected
-                            ? "border-[#00AA5B] bg-[#EBFBF3]"
-                            : eligible
-                            ? "border-[#E5E7EB] bg-white hover:bg-[#F9FAFB]"
-                            : "cursor-not-allowed border-[#F3F4F6] bg-[#F9FAFB] opacity-60"
+              {rates.length > 0 && (
+                <fieldset className="space-y-2 border-t border-[#E5E7EB] pt-4">
+                  <legend className="text-xs font-semibold text-[#374151]">Kurir Pengiriman</legend>
+                  <div className="space-y-1.5">
+                    {rates.map((r) => (
+                      <label
+                        key={r.code}
+                        className={`flex min-h-10 cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-xs ${
+                          (rate?.code ?? "") === r.code
+                            ? "border-[#00AA5B] bg-[#EBFBF3]/60"
+                            : "border-[#E5E7EB] hover:bg-[#F9FAFB]"
                         }`}
                       >
-                        <div>
-                          <div className="font-semibold text-[#111827]">
-                            {v.code} · {v.title}
-                          </div>
-                          <div className="text-[11px] text-[#6B7280]">
-                            {eligible ? v.subtitle : `Kurang ${formatIDR(v.minSpend - subtotal)}`}
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[#008A48]">
-                          {selected ? "Dipakai" : isClaimed ? "Pakai" : "Pakai"}
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="courier"
+                            checked={(rate?.code ?? "") === r.code}
+                            onChange={() => onSelectCourier(r.code)}
+                          />
+                          <span className="font-semibold text-[#111827]">
+                            {r.courier} {r.service}
+                          </span>
+                          <span className="text-[#6B7280]">({r.eta_days})</span>
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              <fieldset className="space-y-2 border-t border-[#E5E7EB] pt-4">
-                <legend className="text-xs font-semibold text-[#374151]">Kurir Pengiriman</legend>
-                <div className="space-y-1.5">
-                  {rates.map((r) => (
-                    <label
-                      key={r.code}
-                      className={`flex min-h-10 cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-xs ${
-                        selectedCourier === r.code
-                          ? "border-[#00AA5B] bg-[#EBFBF3]/60"
-                          : "border-[#E5E7EB] hover:bg-[#F9FAFB]"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="courier"
-                          checked={selectedCourier === r.code}
-                          onChange={() => onSelectCourier(r.code)}
-                        />
-                        <span className="font-semibold text-[#111827]">
-                          {r.courier} {r.service}
-                        </span>
-                        <span className="text-[#6B7280]">({r.eta_days})</span>
-                      </span>
-                      <span className="font-semibold tabular-nums text-[#111827]">{formatIDR(r.cost_idr)}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+                        <span className="font-semibold tabular-nums text-[#111827]">{formatIDR(r.cost_idr)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
 
               <fieldset className="space-y-2 border-t border-[#E5E7EB] pt-4">
                 <legend className="text-xs font-semibold text-[#374151]">Metode Pembayaran</legend>
@@ -220,21 +162,15 @@ export function CartDrawer({
                 <span className="tabular-nums font-medium">{formatIDR(subtotal)}</span>
               </div>
               <div className="flex justify-between text-[#4B5563]">
-                <span>Ongkos kirim ({rate?.courier ?? "JNE"})</span>
+                <span>Ongkos kirim{rate ? ` (${rate.courier})` : ""}</span>
                 <span className="tabular-nums font-medium">{formatIDR(shippingCost)}</span>
               </div>
-              {discountIdr > 0 && (
-                <div className="flex justify-between text-[#008A48]">
-                  <span>Potongan voucher ({appliedVoucher})</span>
-                  <span className="tabular-nums font-semibold">-{formatIDR(discountIdr)}</span>
-                </div>
-              )}
               <div className="flex justify-between border-t border-[#E5E7EB] pt-2 text-sm font-bold text-[#111827]">
                 <span>Total Tagihan</span>
                 <span className="tabular-nums">{formatIDR(grandTotal)}</span>
               </div>
             </div>
-            <Button className="w-full" disabled={submitting} onClick={() => onCheckout(discountIdr)}>
+            <Button className="w-full" disabled={submitting} onClick={onCheckout}>
               {submitting ? "Membuat pesanan..." : "Checkout & Buat Tagihan"}
             </Button>
           </div>

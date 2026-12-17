@@ -1,8 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
-import { Heart, Plus, Trash2 } from "lucide-react";
+import { Heart, Package, Plus, Trash2 } from "lucide-react";
 import type { Product } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
-import { getProductImage } from "../../utils/productImages";
 import { Button } from "../../components/ui/primitives";
 
 interface WishlistPageProps {
@@ -47,12 +46,11 @@ export function WishlistPage({ products, wishlist, onToggleWishlist, onAddToCart
               key={p.id}
               className="group flex flex-col overflow-hidden rounded-lg border border-[#E5E7EB] bg-white transition-colors hover:border-[#9CA3AF]"
             >
-              <Link to={`/product/${p.id}`} className="relative aspect-square overflow-hidden bg-[#F4F5F7]">
-                <img
-                  src={getProductImage(p)}
-                  alt={p.name}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
+              <Link
+                to={`/product/${p.id}`}
+                className="flex aspect-square items-center justify-center bg-[#F4F5F7] text-[#9CA3AF]"
+              >
+                <Package className="h-9 w-9" strokeWidth={1.5} />
               </Link>
               <div className="flex flex-1 flex-col justify-between p-3 space-y-3">
                 <Link to={`/product/${p.id}`} className="space-y-1">

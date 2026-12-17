@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { Order, Shipment } from "../../domain/types";
 import { formatIDR, formatTimestamp } from "../../utils/format";
 import { StatusTag } from "../../components/ui/primitives";
@@ -9,16 +10,30 @@ interface LogisticsOpsPageProps {
   loading: boolean;
 }
 
-const COURIER_SLA = [
-  { courier: "JNE Express", sla: 97.4, eta: "1–2 hari", ok: true },
-  { courier: "SiCepat BEST", sla: 95.9, eta: "1–2 hari", ok: true },
-  { courier: "J&T Reguler", sla: 93.2, eta: "2–3 hari", ok: false },
-];
-
 export function LogisticsOpsPage({ shipments, orders, loading }: LogisticsOpsPageProps) {
   const inTransit = shipments.filter((s) => s.status === "IN_TRANSIT").length;
+  const delivered = shipments.filter((s) => s.status === "DELIVERED").length;
   const failed = shipments.filter((s) => s.status === "FAILED").length;
   const shippedOrders = orders.filter((o) => o.status === "SHIPPED" || o.status === "DELIVERED").length;
+
+  const courierSummary = useMemo(() => {
+    const map = new Map<string, { courier: string; total: number; delivered: number; failed: number }>();
+    for (const s of shipments) {
+      const cur = map.get(s.courier) ?? { courier: s.courier, total: 0, delivered: 0, failed: 0 };
+      cur.total += 1;
+      if (s.status === "DELIVERED") cur.delivered += 1;
+      if (s.status === "FAILED") cur.failed += 1;
+      map.set(s.courier, cur);
+    }
+    return [...map.values()].map((c) => {
+      const completed = c.delivered + c.failed;
+      const rate = completed > 0 ? (c.delivered / completed) * 100 : null;
+      return { ...c, rate };
+    });
+  }, [shipments]);
+
+  const completedTotal = delivered + failed;
+  const overallSla = completedTotal > 0 ? `${((delivered / completedTotal) * 100).toFixed(1).replace(".", ",")}%` : "—";
 
   return (
     <div className="space-y-5">
@@ -26,47 +41,59 @@ export function LogisticsOpsPage({ shipments, orders, loading }: LogisticsOpsPag
 
       <MetricStrip
         items={[
-          { label: "SLA rata-rata", value: "95,5%" },
+          { label: "Tingkat terkirim", value: overallSla },
           { label: "Total resi", value: String(shipments.length) },
           { label: "Dalam pengiriman", value: String(inTransit || shippedOrders) },
           { label: "Gagal kirim", value: String(failed), deltaTone: failed > 0 ? "down" : "neutral" },
         ]}
       />
 
-      <Section title="SLA ekspedisi" count={COURIER_SLA.length}>
-        <TableWrap>
-          <table className="ops-table">
-            <thead>
-              <tr>
-                <th>Ekspedisi</th>
-                <th className="w-[32%]">On-time SLA</th>
-                <th>Estimasi</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {COURIER_SLA.map((c) => (
-                <tr key={c.courier}>
-                  <td className="strong">{c.courier}</td>
-                  <td>
-                    <div className="flex items-center gap-2.5">
-                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-subtle">
-                        <div className={`h-full rounded-full ${c.ok ? "bg-ink" : "bg-warn"}`} style={{ width: `${c.sla}%` }} />
-                      </div>
-                      <span className="w-12 text-right font-mono text-[12px] text-ink">
-                        {c.sla.toFixed(1).replace(".", ",")}%
-                      </span>
-                    </div>
-                  </td>
-                  <td className="text-muted">{c.eta}</td>
-                  <td>
-                    <StatusTag tone={c.ok ? "ok" : "warn"}>{c.ok ? "Normal" : "Pantau"}</StatusTag>
-                  </td>
+      <Section title="Performa ekspedisi" count={courierSummary.length}>
+        {courierSummary.length === 0 ? (
+          <EmptyState message="Belum ada data pengiriman" />
+        ) : (
+          <TableWrap>
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Ekspedisi</th>
+                  <th className="num">Resi</th>
+                  <th className="w-[32%]">Terkirim</th>
+                  <th>Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
+              </thead>
+              <tbody>
+                {courierSummary.map((c) => {
+                  const pct = c.rate ?? 0;
+                  const ok = c.failed === 0;
+                  return (
+                    <tr key={c.courier}>
+                      <td className="strong">{c.courier}</td>
+                      <td className="num">{c.total}</td>
+                      <td>
+                        {c.rate === null ? (
+                          <span className="text-muted">Dalam proses</span>
+                        ) : (
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-1 flex-1 overflow-hidden rounded-full bg-subtle">
+                              <div className={`h-full rounded-full ${ok ? "bg-ink" : "bg-warn"}`} style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="w-12 text-right font-mono text-[12px] text-ink">
+                              {pct.toFixed(1).replace(".", ",")}%
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <StatusTag tone={ok ? "ok" : "warn"}>{ok ? "Normal" : "Pantau"}</StatusTag>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
       </Section>
 
       <Section title="Daftar resi" count={shipments.length}>

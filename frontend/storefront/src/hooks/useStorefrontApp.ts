@@ -212,11 +212,11 @@ export function useStorefrontApp() {
     }
   };
 
-  const checkout = async (discountIdr: number) => {
+  const checkout = async (discountIdr = 0) => {
     if (cart.items.length === 0) return;
     setCheckoutBusy(true);
     try {
-      const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 18000;
+      const shippingCost = rates.find((r) => r.code === selectedCourier)?.cost_idr ?? 0;
       for (let idx = 0; idx < cart.items.length; idx++) {
         const item = cart.items[idx];
         const order = await api.createOrder(token, item.product_id, item.quantity);

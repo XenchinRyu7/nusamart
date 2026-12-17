@@ -4,15 +4,14 @@ import {
   ArrowLeft,
   BarChart3,
   Box,
-  CheckCircle2,
   ClipboardList,
   Lock,
   LogOut,
   Menu,
   MessageSquare,
+  Package,
   Send,
   Settings,
-  Star,
   Store,
   Tag,
   Trash2,
@@ -24,7 +23,6 @@ import {
 } from "lucide-react";
 import type { Order, Product, Shipment, ShopMember, ShopRole, User } from "../../domain/types";
 import { formatIDR } from "../../utils/format";
-import { getProductImage } from "../../utils/productImages";
 import { Badge, Button, Card, Input } from "../../components/ui/primitives";
 import { MitraInventoryTab } from "./MitraInventoryTab";
 import { MitraOrdersTab } from "./MitraOrdersTab";
@@ -63,27 +61,22 @@ interface ChatThread {
   messages: Array<{ from: "buyer" | "seller"; text: string; time: string }>;
 }
 
-const INITIAL_CHATS: ChatThread[] = [
-  {
-    id: "cht_1",
-    buyerName: "Budi Santoso",
-    productRef: "Mechanical Keyboard 75% Aluminum",
-    unread: true,
-    messages: [
-      { from: "buyer", text: "Halo min, switch keyboard ini hot-swappable 5-pin kan? Ready kirim hari ini?", time: "09:42" },
-    ],
-  },
-  {
-    id: "cht_2",
-    buyerName: "Andi Wijaya",
-    productRef: "USB-C GaN Charger 100W",
-    unread: false,
-    messages: [
-      { from: "buyer", text: "Bisa buat charge MacBook Pro 14 inch sambil cas HP?", time: "Kemarin" },
-      { from: "seller", text: "Bisa kak, port USB-C1 support 65W + USB-C2 30W bersamaan.", time: "Kemarin" },
-    ],
-  },
-];
+interface WithdrawRecord {
+  id: string;
+  date: string;
+  bank: string;
+  amount: number;
+  status: string;
+}
+
+interface StorePromo {
+  id: string;
+  code: string;
+  label: string;
+  used: number;
+  quota: number;
+  active: boolean;
+}
 
 export function SellerCenterView({
   user,
@@ -139,27 +132,19 @@ export function SellerCenterView({
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  // Chat state
-  const [threads, setThreads] = useState<ChatThread[]>(INITIAL_CHATS);
-  const [activeThreadId, setActiveThreadId] = useState(INITIAL_CHATS[0].id);
+  // Empty initial states — no dummy data
+  const [threads, setThreads] = useState<ChatThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState("");
   const [chatDraft, setChatDraft] = useState("");
 
-  // Finance withdraw state
-  const [withdrawAmount, setWithdrawAmount] = useState("1000000");
-  const [withdrawBank, setWithdrawBank] = useState("BCA •••• 8821 (Nusantara Tech)");
-  const [withdrawHistory, setWithdrawHistory] = useState([
-    { id: "WD-2041", date: "08 Des 2026", bank: "BCA •••• 8821", amount: 3450000, status: "SELESAI" },
-  ]);
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawBank, setWithdrawBank] = useState("");
+  const [withdrawHistory, setWithdrawHistory] = useState<WithdrawRecord[]>([]);
 
-  // Store promotions state (Owner & Catalog Admin)
-  const [promos, setPromos] = useState([
-    { id: "PRM-01", code: "NUSATECH50", label: "Potongan Rp 50.000 min. belanja Rp 500.000", used: 14, quota: 50, active: true },
-    { id: "PRM-02", code: "ONGKIR20", label: "Subsidi ongkir Rp 20.000 semua kurir", used: 32, quota: 100, active: true },
-  ]);
+  const [promos, setPromos] = useState<StorePromo[]>([]);
   const [promoCode, setPromoCode] = useState("");
   const [promoLabel, setPromoLabel] = useState("");
 
-  // Team invite state
   const [memberEmail, setMemberEmail] = useState("");
   const [memberRole, setMemberRole] = useState<ShopRole>("SELLER_CATALOG_ADMIN");
   const [addingMember, setAddingMember] = useState(false);
@@ -178,7 +163,7 @@ export function SellerCenterView({
     () => orders.filter((o) => o.status !== "CANCELLED").reduce((sum, o) => sum + o.total_price_idr, 0),
     [orders]
   );
-  const withdrawableBalance = Math.max(totalRevenue, 2150000);
+  const withdrawableBalance = totalRevenue;
   const unreadChatCount = threads.filter((t) => t.unread).length;
 
   const navItems: Array<{
@@ -198,11 +183,11 @@ export function SellerCenterView({
     { id: "settings", label: "Pengaturan", icon: Settings, allowed: canManageShop },
   ];
 
-  const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0];
+  const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0] ?? null;
 
   const handleSendChat = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatDraft.trim()) return;
+    if (!chatDraft.trim() || !activeThread) return;
     setThreads((prev) =>
       prev.map((t) =>
         t.id === activeThread.id
@@ -232,12 +217,13 @@ export function SellerCenterView({
   const handleWithdrawSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(withdrawAmount);
-    if (!amt || amt <= 0 || amt > withdrawableBalance) return;
+    if (!amt || amt <= 0 || amt > withdrawableBalance || !withdrawBank.trim()) return;
     setWithdrawHistory((prev) => [
-      { id: "WD-" + Math.floor(2050 + Math.random() * 800), date: "Hari ini", bank: withdrawBank, amount: amt, status: "DIPROSES" },
+      { id: "WD-" + Math.floor(2050 + Math.random() * 800), date: "Hari ini", bank: withdrawBank.trim(), amount: amt, status: "DIPROSES" },
       ...prev,
     ]);
-    onWithdrawRequest(amt, withdrawBank);
+    onWithdrawRequest(amt, withdrawBank.trim());
+    setWithdrawAmount("");
   };
 
   const sidebarBody = (
@@ -254,7 +240,7 @@ export function SellerCenterView({
             </span>
             <div className="min-w-0">
               <div className="truncate text-xs font-bold text-[#111827]">{user.shop_name || "Toko Saya"}</div>
-              <div className="mt-0.5 text-[11px] font-medium text-[#008A48]">Official Store</div>
+              <div className="mt-0.5 truncate text-[11px] text-[#6B7280]">{user.shop_city || "—"}</div>
             </div>
           </div>
         </div>
@@ -337,7 +323,6 @@ export function SellerCenterView({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Seller Header with Circular Profile Dropdown */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-4 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNavOpen(true)}>
@@ -413,10 +398,9 @@ export function SellerCenterView({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
-          {/* 1. OVERVIEW — Store-scoped operational workspace (flat hairline structure) */}
+          {/* 1. OVERVIEW */}
           {section === "overview" && (
             <>
-              {/* Action Strip: Things the merchant must act on right now */}
               <div className="border border-[#E5E7EB] bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] px-4 py-2.5 bg-[#F9FAFB]">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#4B5563]">Perlu Tindakan</span>
@@ -453,7 +437,6 @@ export function SellerCenterView({
                 </div>
               </div>
 
-              {/* Store-only Metrics Strip (never marketplace-wide GMV) */}
               <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#E5E7EB] bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#E5E7EB]">
                 <div className="p-4">
                   <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Penjualan Toko</div>
@@ -464,18 +447,15 @@ export function SellerCenterView({
                   <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#008A48]">{formatIDR(withdrawableBalance)}</div>
                 </div>
                 <div className="p-4">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Konversi Toko</div>
-                  <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#111827]">3.8%</div>
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Total Pesanan</div>
+                  <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#111827]">{orders.length}</div>
                 </div>
                 <div className="p-4">
-                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Rating Toko</div>
-                  <div className="mt-1 flex items-center gap-1 font-mono text-lg font-bold tabular-nums text-[#111827]">
-                    <Star className="h-4 w-4 fill-[#F59E0B] text-[#F59E0B]" /> 4.9 <span className="text-xs font-normal text-[#6B7280]">(142)</span>
-                  </div>
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">Produk Aktif</div>
+                  <div className="mt-1 font-mono text-lg font-bold tabular-nums text-[#111827]">{products.length}</div>
                 </div>
               </div>
 
-              {/* Product Performance Table + Recent Buyer Reviews */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-7 border border-[#E5E7EB] bg-white overflow-hidden">
                   <div className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3 bg-[#F9FAFB]">
@@ -484,63 +464,56 @@ export function SellerCenterView({
                       Semua SKU →
                     </button>
                   </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#E5E7EB] text-[11px] text-[#6B7280]">
-                        <tr>
-                          <th className="px-4 py-2.5 font-semibold">Produk</th>
-                          <th className="px-4 py-2.5 text-right font-semibold">Harga</th>
-                          <th className="px-4 py-2.5 text-right font-semibold">Stok</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#F3F4F6]">
-                        {products.slice(0, 5).map((p) => (
-                          <tr key={p.id} className="hover:bg-[#F9FAFB]">
-                            <td className="px-4 py-2.5">
-                              <div className="flex items-center gap-2.5">
-                                <img src={getProductImage(p)} alt={p.name} className="h-8 w-8 rounded object-cover bg-[#F4F5F7] shrink-0" />
-                                <span className="font-medium text-[#111827] truncate max-w-[220px]">{p.name}</span>
-                              </div>
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatIDR(p.price_idr)}</td>
-                            <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                              <span className={p.stock <= 5 ? "font-bold text-[#B45309]" : "text-[#374151]"}>{p.stock}</span>
-                            </td>
+                  {products.length === 0 ? (
+                    <div className="p-10 text-center text-xs text-[#6B7280]">
+                      Belum ada produk di toko ini.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-[#E5E7EB] text-[11px] text-[#6B7280]">
+                          <tr>
+                            <th className="px-4 py-2.5 font-semibold">Produk</th>
+                            <th className="px-4 py-2.5 text-right font-semibold">Harga</th>
+                            <th className="px-4 py-2.5 text-right font-semibold">Stok</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-[#F3F4F6]">
+                          {products.slice(0, 5).map((p) => (
+                            <tr key={p.id} className="hover:bg-[#F9FAFB]">
+                              <td className="px-4 py-2.5">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#F4F5F7] text-[#9CA3AF]">
+                                    <Package className="h-4 w-4" />
+                                  </span>
+                                  <span className="font-medium text-[#111827] truncate max-w-[220px]">{p.name}</span>
+                                </div>
+                              </td>
+                              <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatIDR(p.price_idr)}</td>
+                              <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                                <span className={p.stock <= 5 ? "font-bold text-[#B45309]" : "text-[#374151]"}>{p.stock}</span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
 
                 <div className="lg:col-span-5 border border-[#E5E7EB] bg-white overflow-hidden">
                   <div className="border-b border-[#E5E7EB] px-4 py-3 bg-[#F9FAFB]">
                     <h2 className="text-xs font-bold uppercase tracking-wider text-[#374151]">Ulasan Pembeli Terbaru</h2>
                   </div>
-                  <div className="divide-y divide-[#F3F4F6] text-xs">
-                    {[
-                      { buyer: "Hendra Gunawan", sku: "Mechanical Keyboard 75%", date: "09 Des", text: "Switch empuk, casing aluminum kokoh, pengiriman cepat." },
-                      { buyer: "Citra Lestari", sku: "USB-C GaN Charger 100W", date: "08 Des", text: "Aman dipakai ngecas laptop dan HP barengan, tidak panas." },
-                      { buyer: "Nadia Putri", sku: "Ergonomic Desk Mat", date: "06 Des", text: "Jahitan rapi, anti air, ukuran pas di meja 120cm." },
-                    ].map((rev, i) => (
-                      <div key={i} className="p-4 space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[#111827]">{rev.buyer}</span>
-                          <span className="text-[11px] text-[#9CA3AF]">{rev.date}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280]">
-                          <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" /> 5.0 · {rev.sku}
-                        </div>
-                        <p className="text-[#4B5563]">{rev.text}</p>
-                      </div>
-                    ))}
+                  <div className="p-10 text-center text-xs text-[#6B7280]">
+                    Belum ada ulasan pembeli.
                   </div>
                 </div>
               </div>
             </>
           )}
 
-          {/* 3B. PROMOTIONS (Owner & Catalog Admin) */}
+          {/* PROMOTIONS */}
           {section === "promotions" && (
             !canCatalogWrite ? (
               renderLocked("Promosi Toko", "Owner Toko & Admin Katalog")
@@ -562,7 +535,7 @@ export function SellerCenterView({
                     className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-12"
                   >
                     <div className="sm:col-span-3">
-                      <Input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="Kode (ex: HEMAT30)" required />
+                      <Input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="Kode voucher" required />
                     </div>
                     <div className="sm:col-span-7">
                       <Input value={promoLabel} onChange={(e) => setPromoLabel(e.target.value)} placeholder="Keterangan potongan & min. belanja" required />
@@ -574,42 +547,48 @@ export function SellerCenterView({
                 </Card>
 
                 <div className="border border-[#E5E7EB] bg-white overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] text-[#6B7280]">
-                      <tr>
-                        <th className="px-4 py-2.5 font-semibold">Kode</th>
-                        <th className="px-4 py-2.5 font-semibold">Promo</th>
-                        <th className="px-4 py-2.5 text-right font-semibold">Terpakai</th>
-                        <th className="px-4 py-2.5 font-semibold">Status</th>
-                        <th className="px-4 py-2.5 text-right font-semibold">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F3F4F6]">
-                      {promos.map((pr) => (
-                        <tr key={pr.id}>
-                          <td className="px-4 py-3 font-mono font-bold text-[#111827]">{pr.code}</td>
-                          <td className="px-4 py-3 text-[#374151]">{pr.label}</td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums">{pr.used} / {pr.quota}</td>
-                          <td className="px-4 py-3"><Badge variant={pr.active ? "success" : "neutral"}>{pr.active ? "AKTIF" : "NONAKTIF"}</Badge></td>
-                          <td className="px-4 py-3 text-right">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setPromos((prev) => prev.map((x) => (x.id === pr.id ? { ...x, active: !x.active } : x)))}
-                            >
-                              {pr.active ? "Nonaktifkan" : "Aktifkan"}
-                            </Button>
-                          </td>
+                  {promos.length === 0 ? (
+                    <div className="p-10 text-center text-xs text-[#6B7280]">
+                      Belum ada voucher toko aktif.
+                    </div>
+                  ) : (
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[11px] text-[#6B7280]">
+                        <tr>
+                          <th className="px-4 py-2.5 font-semibold">Kode</th>
+                          <th className="px-4 py-2.5 font-semibold">Promo</th>
+                          <th className="px-4 py-2.5 text-right font-semibold">Terpakai</th>
+                          <th className="px-4 py-2.5 font-semibold">Status</th>
+                          <th className="px-4 py-2.5 text-right font-semibold">Aksi</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#F3F4F6]">
+                        {promos.map((pr) => (
+                          <tr key={pr.id}>
+                            <td className="px-4 py-3 font-mono font-bold text-[#111827]">{pr.code}</td>
+                            <td className="px-4 py-3 text-[#374151]">{pr.label}</td>
+                            <td className="px-4 py-3 text-right font-mono tabular-nums">{pr.used} / {pr.quota}</td>
+                            <td className="px-4 py-3"><Badge variant={pr.active ? "success" : "neutral"}>{pr.active ? "AKTIF" : "NONAKTIF"}</Badge></td>
+                            <td className="px-4 py-3 text-right">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setPromos((prev) => prev.map((x) => (x.id === pr.id ? { ...x, active: !x.active } : x)))}
+                              >
+                                {pr.active ? "Nonaktifkan" : "Aktifkan"}
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               </div>
             )
           )}
 
-          {/* 2. PRODUCTS */}
+          {/* PRODUCTS */}
           {section === "products" && (
             !canCatalogRead ? (
               renderLocked("Produk", "Owner Toko & Admin Katalog")
@@ -630,7 +609,7 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 3. ORDERS */}
+          {/* ORDERS */}
           {section === "orders" && (
             !canOrdersRead ? (
               renderLocked("Pesanan", "Owner Toko, Admin Gudang, & Admin Chat")
@@ -651,10 +630,16 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 4. CHAT */}
+          {/* CHAT */}
           {section === "chat" && (
             !canChat ? (
               renderLocked("Chat Pembeli", "Owner Toko & Admin Chat")
+            ) : threads.length === 0 || !activeThread ? (
+              <Card className="p-12 text-center space-y-2">
+                <MessageSquare className="mx-auto h-6 w-6 text-[#9CA3AF]" />
+                <div className="text-sm font-semibold text-[#111827]">Belum ada pesan masuk</div>
+                <p className="text-xs text-[#6B7280]">Chat dari pembeli akan muncul di sini.</p>
+              </Card>
             ) : (
               <Card className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden min-h-[420px]">
                 <div className="border-b lg:border-b-0 lg:border-r border-[#E5E7EB] lg:col-span-4 divide-y divide-[#F3F4F6]">
@@ -722,7 +707,7 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 5. FINANCE */}
+          {/* FINANCE */}
           {section === "finance" && (
             !canWithdraw ? (
               renderLocked("Keuangan & Saldo", "Owner Toko")
@@ -738,7 +723,12 @@ export function SellerCenterView({
                   <form onSubmit={handleWithdrawSubmit} className="space-y-3 border-t border-[#F3F4F6] pt-4">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-[#374151]">Rekening Tujuan</label>
-                      <Input value={withdrawBank} onChange={(e) => setWithdrawBank(e.target.value)} required />
+                      <Input
+                        value={withdrawBank}
+                        onChange={(e) => setWithdrawBank(e.target.value)}
+                        placeholder="Nama bank & nomor rekening"
+                        required
+                      />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-[#374151]">Nominal (IDR)</label>
@@ -748,10 +738,13 @@ export function SellerCenterView({
                         max={withdrawableBalance}
                         value={withdrawAmount}
                         onChange={(e) => setWithdrawAmount(e.target.value)}
+                        placeholder="0"
                         required
                       />
                     </div>
-                    <Button type="submit" className="w-full">Tarik Saldo</Button>
+                    <Button type="submit" disabled={withdrawableBalance < 50000} className="w-full">
+                      Tarik Saldo
+                    </Button>
                   </form>
                 </Card>
 
@@ -759,26 +752,32 @@ export function SellerCenterView({
                   <div className="border-b border-[#E5E7EB] px-5 py-3.5 text-xs font-bold text-[#374151]">
                     Riwayat Penarikan
                   </div>
-                  <div className="divide-y divide-[#F3F4F6] text-xs">
-                    {withdrawHistory.map((w) => (
-                      <div key={w.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                        <div>
-                          <div className="font-mono font-bold text-[#111827]">{w.id} · {w.bank}</div>
-                          <div className="text-[#6B7280]">{w.date}</div>
+                  {withdrawHistory.length === 0 ? (
+                    <div className="p-10 text-center text-xs text-[#6B7280]">
+                      Belum ada riwayat penarikan saldo.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#F3F4F6] text-xs">
+                      {withdrawHistory.map((w) => (
+                        <div key={w.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                          <div>
+                            <div className="font-mono font-bold text-[#111827]">{w.id} · {w.bank}</div>
+                            <div className="text-[#6B7280]">{w.date}</div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-mono font-bold text-[#111827]">{formatIDR(w.amount)}</div>
+                            <Badge variant={w.status === "SELESAI" ? "success" : "warning"}>{w.status}</Badge>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <div className="font-mono font-bold text-[#111827]">{formatIDR(w.amount)}</div>
-                          <Badge variant={w.status === "SELESAI" ? "success" : "warning"}>{w.status}</Badge>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </Card>
               </div>
             )
           )}
 
-          {/* 6. TEAM */}
+          {/* TEAM */}
           {section === "team" && (
             !canManageTeam ? (
               renderLocked("Tim Toko", "Owner Toko")
@@ -873,30 +872,23 @@ export function SellerCenterView({
             )
           )}
 
-          {/* 7. SETTINGS */}
+          {/* SETTINGS */}
           {section === "settings" && (
             !canManageShop ? (
               renderLocked("Pengaturan Toko", "Owner Toko")
             ) : (
               <Card className="p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-[#F3F4F6] pb-3">
+                <div className="border-b border-[#F3F4F6] pb-3">
                   <h2 className="text-base font-bold text-[#111827]">Informasi Toko</h2>
-                  <Badge variant="success">Official Store</Badge>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
                   <div className="rounded-lg border border-[#E5E7EB] p-3.5">
                     <div className="text-[#6B7280]">Nama Toko</div>
-                    <div className="mt-1 font-bold text-[#111827]">{user.shop_name}</div>
+                    <div className="mt-1 font-bold text-[#111827]">{user.shop_name || "—"}</div>
                   </div>
                   <div className="rounded-lg border border-[#E5E7EB] p-3.5">
                     <div className="text-[#6B7280]">Kota Asal</div>
-                    <div className="mt-1 font-bold text-[#111827]">{user.shop_city || "Jakarta Selatan"}</div>
-                  </div>
-                  <div className="rounded-lg border border-[#E5E7EB] p-3.5 sm:col-span-2">
-                    <div className="text-[#6B7280]">Kurir Aktif</div>
-                    <div className="mt-1 flex items-center gap-1.5 font-semibold text-[#008A48]">
-                      <CheckCircle2 className="h-4 w-4" /> JNE Express, SiCepat BEST, J&amp;T Reguler
-                    </div>
+                    <div className="mt-1 font-bold text-[#111827]">{user.shop_city || "—"}</div>
                   </div>
                 </div>
               </Card>

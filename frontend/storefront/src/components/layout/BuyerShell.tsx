@@ -40,9 +40,7 @@ export function BuyerShell({ app }: { app: StorefrontAppState }) {
                 error={app.loadError}
                 search={app.search}
                 wishlist={app.wishlist}
-                claimedVouchers={app.claimedVouchers}
                 onToggleWishlist={app.toggleWishlist}
-                onClaimVoucher={app.claimVoucher}
                 onRetry={() => void app.refreshAll()}
                 onAddToCart={(p) => void app.addToCart(p, 1)}
               />
@@ -123,15 +121,12 @@ export function BuyerShell({ app }: { app: StorefrontAppState }) {
         rates={app.rates}
         selectedCourier={app.selectedCourier}
         selectedPayment={app.selectedPayment}
-        claimedVouchers={app.claimedVouchers}
-        appliedVoucher={app.appliedVoucher}
         submitting={app.checkoutBusy}
         onClose={() => app.setCartOpen(false)}
         onSelectCourier={app.setSelectedCourier}
         onSelectPayment={app.setSelectedPayment}
-        onSelectVoucher={app.setAppliedVoucher}
         onRemoveItem={(productId) => void app.removeFromCart(productId)}
-        onCheckout={(discountIdr) => void app.checkout(discountIdr)}
+        onCheckout={() => void app.checkout()}
       />
     </div>
   );
