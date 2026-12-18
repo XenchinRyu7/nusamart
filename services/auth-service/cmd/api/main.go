@@ -35,7 +35,7 @@ func main() {
 	// Clean Architecture wiring (pure PostgreSQL repository)
 	authRepo := repository.NewAuthRepository(db)
 	authUC := usecase.NewAuthUsecase(authRepo, cfg.JWTSecret, cfg.JWTTTL)
-	router := httpdelivery.NewRouter(authUC, db)
+	router := httpdelivery.NewRouter(authUC, db, cfg.JWTSecret)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

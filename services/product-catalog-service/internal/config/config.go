@@ -20,6 +20,7 @@ var validSchemaPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 type Config struct {
 	AppEnv            string
 	Port              string
+	JWTSecret         string
 	DBHost            string
 	DBPort            string
 	DBUser            string
@@ -40,13 +41,16 @@ func Load() (*Config, error) {
 	appEnv := strings.ToLower(getEnv("APP_ENV", "production"))
 	isDev := appEnv == "development" || appEnv == "dev" || appEnv == "local"
 	sslDefault := "require"
+	jwtDefault := ""
 	if isDev {
 		sslDefault = "disable"
+		jwtDefault = "dev-only-jwt-secret-change-me-32chars"
 	}
 
 	cfg := &Config{
 		AppEnv:            appEnv,
 		Port:              getEnv("PORT", "8082"),
+		JWTSecret:         getEnv("JWT_SECRET", jwtDefault),
 		DBHost:            getEnv("DB_HOST", "localhost"),
 		DBPort:            getEnv("DB_PORT", "5432"),
 		DBUser:            getEnv("DB_USER", "postgres"),

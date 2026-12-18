@@ -16,7 +16,7 @@ type DBPinger interface {
 }
 
 // NewRouter wires all public, internal, and health routes with the standard middleware chain.
-func NewRouter(uc *usecase.AuthUsecase, db DBPinger) http.Handler {
+func NewRouter(uc *usecase.AuthUsecase, db DBPinger, jwtSecret string) http.Handler {
 	authH := NewAuthHandler(uc)
 	shopH := NewShopHandler(uc)
 	internalH := NewInternalHandler(uc)
@@ -74,5 +74,6 @@ func NewRouter(uc *usecase.AuthUsecase, db DBPinger) http.Handler {
 		middleware.RequestID,
 		middleware.Logger("auth-service"),
 		middleware.CORS,
+		middleware.BearerAuth(jwtSecret),
 	)
 }

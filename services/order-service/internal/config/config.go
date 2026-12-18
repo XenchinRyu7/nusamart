@@ -20,6 +20,7 @@ var validSchemaPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 type Config struct {
 	AppEnv            string
 	Port              string
+	JWTSecret         string
 	CatalogServiceURL string
 	DBHost            string
 	DBPort            string
@@ -41,13 +42,16 @@ func Load() (*Config, error) {
 	appEnv := strings.ToLower(getEnv("APP_ENV", "production"))
 	isDev := appEnv == "development" || appEnv == "dev" || appEnv == "local"
 	sslDefault := "require"
+	jwtDefault := ""
 	if isDev {
 		sslDefault = "disable"
+		jwtDefault = "dev-only-jwt-secret-change-me-32chars"
 	}
 
 	cfg := &Config{
 		AppEnv:            appEnv,
 		Port:              getEnv("PORT", "8083"),
+		JWTSecret:         getEnv("JWT_SECRET", jwtDefault),
 		CatalogServiceURL: getEnv("CATALOG_SERVICE_URL", "http://product-catalog-service:8082"),
 		DBHost:            getEnv("DB_HOST", "localhost"),
 		DBPort:            getEnv("DB_PORT", "5432"),

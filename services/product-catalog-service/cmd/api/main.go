@@ -57,6 +57,7 @@ func main() {
 		middleware.RequestID,
 		middleware.Logger("product-catalog-service"),
 		middleware.CORS,
+		middleware.BearerAuth(cfg.JWTSecret),
 	)
 
 	srv := &http.Server{

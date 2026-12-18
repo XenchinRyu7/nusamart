@@ -70,6 +70,12 @@ spec:
                 secretKeyRef:
                   name: payment-service-secrets
                   key: DB_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: payment-service-secrets
+                  key: JWT_SECRET
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

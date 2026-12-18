@@ -58,6 +58,7 @@ func main() {
 		middleware.RequestID,
 		middleware.Logger("order-service"),
 		middleware.CORS,
+		middleware.BearerAuth(cfg.JWTSecret),
 	)
 
 	srv := &http.Server{
