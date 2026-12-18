@@ -14,6 +14,7 @@ import (
 	httpdelivery "internal-iam-service/internal/delivery/http"
 	"internal-iam-service/internal/repository"
 	"internal-iam-service/internal/usecase"
+	"internal-iam-service/migrations"
 )
 
 func main() {
@@ -27,6 +28,10 @@ func main() {
 		log.Fatalf("internal-iam-service database error: %v", err)
 	}
 	defer db.Close()
+
+	if err := config.RunMigrations(db, cfg.DBSchema, migrations.FS); err != nil {
+		log.Fatalf("internal-iam-service migration error: %v", err)
+	}
 
 	staffRepo := repository.NewStaffRepository(db)
 	auditRepo := repository.NewAuditRepository(db)

@@ -15,6 +15,7 @@ import (
 	"product-catalog-service/internal/shared/httputil"
 	"product-catalog-service/internal/shared/middleware"
 	"product-catalog-service/internal/usecase"
+	"product-catalog-service/migrations"
 )
 
 func main() {
@@ -28,6 +29,10 @@ func main() {
 		log.Fatalf("product-catalog-service database error: %v", err)
 	}
 	defer db.Close()
+
+	if err := config.RunMigrations(db, cfg.DBSchema, migrations.FS); err != nil {
+		log.Fatalf("product-catalog-service migration error: %v", err)
+	}
 
 	repo := repository.NewProductRepository(db)
 	uc := usecase.NewProductUsecase(repo)

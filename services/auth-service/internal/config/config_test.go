@@ -35,3 +35,29 @@ func TestLoadProductionValid(t *testing.T) {
 		t.Fatalf("unexpected config values: %+v", cfg)
 	}
 }
+
+func TestShouldAutoMigrate(t *testing.T) {
+	t.Setenv("DB_AUTO_MIGRATE", "")
+	if !config.ShouldAutoMigrate() {
+		t.Fatal("expected ShouldAutoMigrate to default to true")
+	}
+
+	t.Setenv("DB_AUTO_MIGRATE", "false")
+	if config.ShouldAutoMigrate() {
+		t.Fatal("expected ShouldAutoMigrate to return false when DB_AUTO_MIGRATE=false")
+	}
+
+	t.Setenv("DB_AUTO_MIGRATE", "0")
+	if config.ShouldAutoMigrate() {
+		t.Fatal("expected ShouldAutoMigrate to return false when DB_AUTO_MIGRATE=0")
+	}
+}
+
+func TestInvalidDBSchema(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("DB_SCHEMA", "auth; DROP TABLE users;--")
+
+	if _, err := config.Load(); err == nil {
+		t.Fatal("expected error for invalid DB_SCHEMA")
+	}
+}

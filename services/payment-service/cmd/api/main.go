@@ -14,6 +14,7 @@ import (
 	httpdelivery "payment-service/internal/delivery/http"
 	"payment-service/internal/repository"
 	"payment-service/internal/usecase"
+	"payment-service/migrations"
 )
 
 func main() {
@@ -27,6 +28,10 @@ func main() {
 		log.Fatalf("payment-service database error: %v", err)
 	}
 	defer db.Close()
+
+	if err := config.RunMigrations(db, cfg.DBSchema, migrations.FS); err != nil {
+		log.Fatalf("payment-service migration error: %v", err)
+	}
 
 	repo := repository.NewPaymentRepository(db)
 	notifier := repository.NewHTTPOrderNotifier(cfg.OrderServiceURL)

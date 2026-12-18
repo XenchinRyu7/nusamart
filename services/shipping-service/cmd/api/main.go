@@ -14,6 +14,7 @@ import (
 	httpdelivery "shipping-service/internal/delivery/http"
 	"shipping-service/internal/repository"
 	"shipping-service/internal/usecase"
+	"shipping-service/migrations"
 )
 
 func main() {
@@ -27,6 +28,10 @@ func main() {
 		log.Fatalf("shipping-service database error: %v", err)
 	}
 	defer db.Close()
+
+	if err := config.RunMigrations(db, cfg.DBSchema, migrations.FS); err != nil {
+		log.Fatalf("shipping-service migration error: %v", err)
+	}
 
 	repo := repository.NewShippingRepository(db)
 	notifier := repository.NewHTTPOrderShipNotifier(cfg.OrderServiceURL)

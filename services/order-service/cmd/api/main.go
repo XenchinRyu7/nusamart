@@ -15,6 +15,7 @@ import (
 	"order-service/internal/shared/httputil"
 	"order-service/internal/shared/middleware"
 	"order-service/internal/usecase"
+	"order-service/migrations"
 )
 
 func main() {
@@ -28,6 +29,10 @@ func main() {
 		log.Fatalf("order-service database error: %v", err)
 	}
 	defer db.Close()
+
+	if err := config.RunMigrations(db, cfg.DBSchema, migrations.FS); err != nil {
+		log.Fatalf("order-service migration error: %v", err)
+	}
 
 	repo := repository.NewOrderRepository(db)
 	catalogClient := repository.NewHTTPCatalogClient(cfg.CatalogServiceURL)

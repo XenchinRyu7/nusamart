@@ -14,6 +14,7 @@ import (
 	httpdelivery "cart-service/internal/delivery/http"
 	"cart-service/internal/repository"
 	"cart-service/internal/usecase"
+	"cart-service/migrations"
 )
 
 func main() {
@@ -27,6 +28,10 @@ func main() {
 		log.Fatalf("cart-service database error: %v", err)
 	}
 	defer db.Close()
+
+	if err := config.RunMigrations(db, cfg.DBSchema, migrations.FS); err != nil {
+		log.Fatalf("cart-service migration error: %v", err)
+	}
 
 	repo := repository.NewCartRepository(db)
 	uc := usecase.NewCartUsecase(repo)
