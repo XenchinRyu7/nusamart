@@ -28,8 +28,8 @@ func main() {
 	defer db.Close()
 
 	// Clean Architecture wiring (pure PostgreSQL repository)
-	userRepo := repository.NewPostgresUserRepository(db)
-	authUC := usecase.NewAuthUsecase(userRepo, cfg.JWTSecret, cfg.JWTTTL)
+	authRepo := repository.NewAuthRepository(db)
+	authUC := usecase.NewAuthUsecase(authRepo, cfg.JWTSecret, cfg.JWTTTL)
 	router := httpdelivery.NewRouter(authUC, db)
 
 	srv := &http.Server{

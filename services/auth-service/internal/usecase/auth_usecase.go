@@ -15,12 +15,12 @@ import (
 )
 
 type AuthUsecase struct {
-	repo      domain.UserRepository
+	repo      domain.AuthRepository
 	jwtSecret string
 	tokenTTL  time.Duration
 }
 
-func NewAuthUsecase(repo domain.UserRepository, jwtSecret string, tokenTTL time.Duration) *AuthUsecase {
+func NewAuthUsecase(repo domain.AuthRepository, jwtSecret string, tokenTTL time.Duration) *AuthUsecase {
 	return &AuthUsecase{
 		repo:      repo,
 		jwtSecret: jwtSecret,

@@ -2,8 +2,8 @@ package domain
 
 import "context"
 
-// UserRepository is the outbound persistence port defined in domain (Clean Architecture).
-type UserRepository interface {
+// AuthRepository is the outbound persistence port for auth-service (users, shops, shop_members).
+type AuthRepository interface {
 	Create(ctx context.Context, user *User) error
 	FindByEmail(ctx context.Context, email string) (*User, error)
 	FindByID(ctx context.Context, id string) (*User, error)

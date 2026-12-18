@@ -13,16 +13,16 @@ import (
 
 const pgUniqueViolation = "23505"
 
-// PostgresUserRepository implements domain.UserRepository against PostgreSQL (auth_db).
-type PostgresUserRepository struct {
+// AuthRepository implements domain.AuthRepository against PostgreSQL (auth_db).
+type AuthRepository struct {
 	db *sql.DB
 }
 
-func NewPostgresUserRepository(db *sql.DB) *PostgresUserRepository {
-	return &PostgresUserRepository{db: db}
+func NewAuthRepository(db *sql.DB) *AuthRepository {
+	return &AuthRepository{db: db}
 }
 
-func (r *PostgresUserRepository) Create(ctx context.Context, user *domain.User) error {
+func (r *AuthRepository) Create(ctx context.Context, user *domain.User) error {
 	const q = `
 		INSERT INTO users (id, name, email, password_hash, salt, role, status, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -43,7 +43,7 @@ func (r *PostgresUserRepository) Create(ctx context.Context, user *domain.User) 
 	return err
 }
 
-func (r *PostgresUserRepository) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
+func (r *AuthRepository) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
 	const q = `
 		SELECT id, name, email, password_hash, salt, role, status, created_at
 		FROM users
@@ -52,7 +52,7 @@ func (r *PostgresUserRepository) FindByEmail(ctx context.Context, email string) 
 	return scanUser(r.db.QueryRowContext(ctx, q, email))
 }
 
-func (r *PostgresUserRepository) FindByID(ctx context.Context, id string) (*domain.User, error) {
+func (r *AuthRepository) FindByID(ctx context.Context, id string) (*domain.User, error) {
 	const q = `
 		SELECT id, name, email, password_hash, salt, role, status, created_at
 		FROM users
@@ -61,7 +61,7 @@ func (r *PostgresUserRepository) FindByID(ctx context.Context, id string) (*doma
 	return scanUser(r.db.QueryRowContext(ctx, q, id))
 }
 
-func (r *PostgresUserRepository) ListUsers(ctx context.Context) ([]*domain.User, error) {
+func (r *AuthRepository) ListUsers(ctx context.Context) ([]*domain.User, error) {
 	const q = `
 		SELECT id, name, email, password_hash, salt, role, status, created_at
 		FROM users
@@ -84,7 +84,7 @@ func (r *PostgresUserRepository) ListUsers(ctx context.Context) ([]*domain.User,
 	return out, rows.Err()
 }
 
-func (r *PostgresUserRepository) SetUserStatus(ctx context.Context, id string, status domain.AccountStatus) (*domain.User, error) {
+func (r *AuthRepository) SetUserStatus(ctx context.Context, id string, status domain.AccountStatus) (*domain.User, error) {
 	const q = `
 		UPDATE users
 		SET status = $2
@@ -94,7 +94,7 @@ func (r *PostgresUserRepository) SetUserStatus(ctx context.Context, id string, s
 	return scanUser(r.db.QueryRowContext(ctx, q, id, string(status)))
 }
 
-func (r *PostgresUserRepository) CreateShopWithOwner(
+func (r *AuthRepository) CreateShopWithOwner(
 	ctx context.Context,
 	shop *domain.Shop,
 	ownerMember *domain.ShopMember,
@@ -150,7 +150,7 @@ func (r *PostgresUserRepository) CreateShopWithOwner(
 	return &shopCopy, hydrated, nil
 }
 
-func (r *PostgresUserRepository) FindShopByID(ctx context.Context, shopID string) (*domain.Shop, error) {
+func (r *AuthRepository) FindShopByID(ctx context.Context, shopID string) (*domain.Shop, error) {
 	const q = `
 		SELECT id, name, city, tier, owner_user_id, active, created_at
 		FROM shops
@@ -159,7 +159,7 @@ func (r *PostgresUserRepository) FindShopByID(ctx context.Context, shopID string
 	return scanShop(r.db.QueryRowContext(ctx, q, shopID))
 }
 
-func (r *PostgresUserRepository) ListShops(ctx context.Context) ([]*domain.Shop, error) {
+func (r *AuthRepository) ListShops(ctx context.Context) ([]*domain.Shop, error) {
 	const q = `
 		SELECT id, name, city, tier, owner_user_id, active, created_at
 		FROM shops
@@ -182,7 +182,7 @@ func (r *PostgresUserRepository) ListShops(ctx context.Context) ([]*domain.Shop,
 	return out, rows.Err()
 }
 
-func (r *PostgresUserRepository) SetShopActive(ctx context.Context, shopID string, active bool) (*domain.Shop, error) {
+func (r *AuthRepository) SetShopActive(ctx context.Context, shopID string, active bool) (*domain.Shop, error) {
 	const q = `
 		UPDATE shops
 		SET active = $2
@@ -201,7 +201,7 @@ const memberSelectSQL = `
 	JOIN users u ON u.id = m.user_id
 `
 
-func (r *PostgresUserRepository) ListMembersByUser(ctx context.Context, userID string) ([]domain.ShopMember, error) {
+func (r *AuthRepository) ListMembersByUser(ctx context.Context, userID string) ([]domain.ShopMember, error) {
 	rows, err := r.db.QueryContext(ctx, memberSelectSQL+` WHERE m.user_id = $1 ORDER BY m.created_at ASC, m.id ASC`, userID)
 	if err != nil {
 		return nil, err
@@ -219,7 +219,7 @@ func (r *PostgresUserRepository) ListMembersByUser(ctx context.Context, userID s
 	return out, rows.Err()
 }
 
-func (r *PostgresUserRepository) ListMembersByShop(ctx context.Context, shopID string) ([]domain.ShopMember, error) {
+func (r *AuthRepository) ListMembersByShop(ctx context.Context, shopID string) ([]domain.ShopMember, error) {
 	var exists bool
 	if err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM shops WHERE id = $1)`, shopID).Scan(&exists); err != nil {
 		return nil, err
@@ -245,7 +245,7 @@ func (r *PostgresUserRepository) ListMembersByShop(ctx context.Context, shopID s
 	return out, rows.Err()
 }
 
-func (r *PostgresUserRepository) FindShopMember(ctx context.Context, shopID, userID string) (*domain.ShopMember, error) {
+func (r *AuthRepository) FindShopMember(ctx context.Context, shopID, userID string) (*domain.ShopMember, error) {
 	m, err := scanShopMember(r.db.QueryRowContext(ctx, memberSelectSQL+` WHERE m.shop_id = $1 AND m.user_id = $2`, shopID, userID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrNotShopMember
@@ -253,7 +253,7 @@ func (r *PostgresUserRepository) FindShopMember(ctx context.Context, shopID, use
 	return m, err
 }
 
-func (r *PostgresUserRepository) AddShopMember(ctx context.Context, member *domain.ShopMember) (*domain.ShopMember, error) {
+func (r *AuthRepository) AddShopMember(ctx context.Context, member *domain.ShopMember) (*domain.ShopMember, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -301,7 +301,7 @@ func (r *PostgresUserRepository) AddShopMember(ctx context.Context, member *doma
 	return hydrated, nil
 }
 
-func (r *PostgresUserRepository) UpdateShopMember(
+func (r *AuthRepository) UpdateShopMember(
 	ctx context.Context,
 	shopID, memberID string,
 	role domain.ShopRole,
@@ -371,7 +371,7 @@ func (r *PostgresUserRepository) UpdateShopMember(
 	return hydrated, nil
 }
 
-func (r *PostgresUserRepository) RemoveShopMember(ctx context.Context, shopID, memberID string) error {
+func (r *AuthRepository) RemoveShopMember(ctx context.Context, shopID, memberID string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -414,7 +414,7 @@ func (r *PostgresUserRepository) RemoveShopMember(ctx context.Context, shopID, m
 	return tx.Commit()
 }
 
-func (r *PostgresUserRepository) findMemberByIDTx(ctx context.Context, tx *sql.Tx, memberID string) (*domain.ShopMember, error) {
+func (r *AuthRepository) findMemberByIDTx(ctx context.Context, tx *sql.Tx, memberID string) (*domain.ShopMember, error) {
 	m, err := scanShopMember(tx.QueryRowContext(ctx, memberSelectSQL+` WHERE m.id = $1`, memberID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, domain.ErrMemberNotFound
