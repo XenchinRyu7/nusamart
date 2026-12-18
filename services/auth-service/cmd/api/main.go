@@ -1,44 +1,62 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
-	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
-	"auth-service/internal/shared/middleware"
+	"auth-service/internal/config"
 	httpdelivery "auth-service/internal/delivery/http"
 	"auth-service/internal/repository"
 	"auth-service/internal/usecase"
 )
 
 func main() {
-	port := getEnv("PORT", "8081")
-	jwtSecret := getEnv("JWT_SECRET", "dev-secret-change-in-production")
-
-	// Dependency Injection (Clean Architecture wiring)
-	userRepo := repository.NewMemoryUserRepository()
-	authUC := usecase.NewAuthUsecase(userRepo, jwtSecret, 24*time.Hour)
-	authHandler := httpdelivery.NewAuthHandler(authUC)
-
-	mux := http.NewServeMux()
-	authHandler.RegisterRoutes(mux)
-
-	handler := middleware.Chain(mux,
-		middleware.RequestID,
-		middleware.Logger("auth-service"),
-		middleware.CORS,
-	)
-
-	log.Printf("auth-service listening on :%s", port)
-	if err := http.ListenAndServe(":"+port, handler); err != nil {
-		log.Fatalf("auth-service failed: %v", err)
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("auth-service config error: %v", err)
 	}
-}
 
-func getEnv(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+	db, err := config.ConnectDB(cfg)
+	if err != nil {
+		log.Fatalf("auth-service database error: %v", err)
 	}
-	return fallback
+	defer db.Close()
+
+	// Clean Architecture wiring (pure PostgreSQL repository)
+	userRepo := repository.NewPostgresUserRepository(db)
+	authUC := usecase.NewAuthUsecase(userRepo, cfg.JWTSecret, cfg.JWTTTL)
+	router := httpdelivery.NewRouter(authUC, db)
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		log.Printf("auth-service (%s) listening on :%s", cfg.AppEnv, cfg.Port)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("auth-service server error: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Println("auth-service shutting down gracefully...")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("auth-service forced shutdown: %v", err)
+	}
 }
