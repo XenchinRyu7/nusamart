@@ -1,12 +1,17 @@
-FROM golang:1.22-alpine AS builder
+# Standalone multi-stage build hardened for RKE2 (non-root numeric UID, static binary)
+FROM golang:1.24-alpine AS builder
 WORKDIR /app
-COPY go.mod ./
+
+COPY go.mod go.sum ./
+RUN go mod download
+
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /bin/cart-service ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /bin/cart-service ./cmd/api
 
 FROM alpine:3.20
-RUN adduser -D -g '' appuser
-USER appuser
+RUN apk add --no-cache ca-certificates tzdata \
+ && adduser -D -u 10001 -g '' appuser
+USER 10001:10001
 COPY --from=builder /bin/cart-service /bin/cart-service
 EXPOSE 8084
 ENTRYPOINT ["/bin/cart-service"]

@@ -51,6 +51,8 @@ spec:
                 configMapKeyRef:
                   name: auth-service-config
                   key: DB_NAME
+            - name: DB_SCHEMA
+              value: "auth"
             - name: DB_SSLMODE
               valueFrom:
                 configMapKeyRef:

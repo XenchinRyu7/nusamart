@@ -4,10 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
+
+var validSchemaPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // Config holds validated runtime configuration for auth-service.
 type Config struct {
@@ -22,6 +25,7 @@ type Config struct {
 	DBUser            string
 	DBPassword        string
 	DBName            string
+	DBSchema          string
 	DBSSLMode         string
 	DBMaxOpenConns    int
 	DBMaxIdleConns    int
@@ -47,7 +51,8 @@ func Load() (*Config, error) {
 		DBPort:            getEnv("DB_PORT", "5432"),
 		DBUser:            getEnv("DB_USER", "postgres"),
 		DBPassword:        os.Getenv("DB_PASSWORD"),
-		DBName:            getEnv("DB_NAME", "auth_db"),
+		DBName:            getEnv("DB_NAME", "postgres"),
+		DBSchema:          getEnv("DB_SCHEMA", "auth"),
 		DBSSLMode:         getEnv("DB_SSLMODE", defaultSSLMode(isDev)),
 		DBMaxOpenConns:    getIntEnv("DB_MAX_OPEN_CONNS", 25),
 		DBMaxIdleConns:    getIntEnv("DB_MAX_IDLE_CONNS", 10),
@@ -75,6 +80,9 @@ func (c *Config) validate(isDev bool) error {
 	}
 	if c.DBHost == "" || c.DBPort == "" || c.DBUser == "" || c.DBName == "" {
 		errs = append(errs, errors.New("DB_HOST, DB_PORT, DB_USER, and DB_NAME are required"))
+	}
+	if !validSchemaPattern.MatchString(c.DBSchema) {
+		errs = append(errs, fmt.Errorf("DB_SCHEMA %q must match ^[a-z][a-z0-9_]*$", c.DBSchema))
 	}
 	if !isDev {
 		if len(c.JWTSecret) < 32 {

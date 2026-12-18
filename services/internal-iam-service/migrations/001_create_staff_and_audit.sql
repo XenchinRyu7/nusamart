@@ -1,4 +1,8 @@
--- Database: iam_db (Cluster 1: Internal Identity & Back-Office). Never shared with auth_db.
+-- Schema: iam (Internal Identity & Back-Office Audit). Never shared with auth schema.
+
+CREATE SCHEMA IF NOT EXISTS iam;
+SET search_path TO iam;
+
 CREATE TABLE IF NOT EXISTS staff (
     id            VARCHAR(64)  PRIMARY KEY,
     name          VARCHAR(120) NOT NULL,
@@ -30,5 +34,6 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_staff_email ON staff(email);
 CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_logs(actor_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);

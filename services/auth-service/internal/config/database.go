@@ -10,16 +10,17 @@ import (
 	_ "github.com/lib/pq"
 )
 
-// ConnectDB opens and verifies a PostgreSQL connection pool for auth-service.
+// ConnectDB opens and verifies a PostgreSQL connection pool scoped to cfg.DBSchema via search_path.
 func ConnectDB(cfg *Config) (*sql.DB, error) {
 	dsn := fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s connect_timeout=5",
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s search_path=%s connect_timeout=5",
 		cfg.DBHost,
 		cfg.DBPort,
 		cfg.DBUser,
 		cfg.DBPassword,
 		cfg.DBName,
 		cfg.DBSSLMode,
+		cfg.DBSchema,
 	)
 
 	db, err := sql.Open("postgres", dsn)
@@ -36,9 +37,9 @@ func ConnectDB(cfg *Config) (*sql.DB, error) {
 
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("ping postgres (%s:%s/%s): %w", cfg.DBHost, cfg.DBPort, cfg.DBName, err)
+		return nil, fmt.Errorf("ping postgres (%s:%s/%s schema=%s): %w", cfg.DBHost, cfg.DBPort, cfg.DBName, cfg.DBSchema, err)
 	}
 
-	log.Printf("connected to PostgreSQL (%s:%s/%s, sslmode=%s)", cfg.DBHost, cfg.DBPort, cfg.DBName, cfg.DBSSLMode)
+	log.Printf("connected to PostgreSQL (%s:%s/%s schema=%s sslmode=%s)", cfg.DBHost, cfg.DBPort, cfg.DBName, cfg.DBSchema, cfg.DBSSLMode)
 	return db, nil
 }

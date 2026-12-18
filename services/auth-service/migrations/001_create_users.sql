@@ -1,5 +1,8 @@
--- Database: auth_db (Cluster 1: External Identity & Shop Membership RBAC)
--- Never shared with internal iam_db.
+-- Schema: auth (External Identity & Shop Membership RBAC)
+-- Compatible with both single-DB schema-per-service and dedicated auth_db deployments.
+
+CREATE SCHEMA IF NOT EXISTS auth;
+SET search_path TO auth;
 
 CREATE TABLE IF NOT EXISTS users (
     id            VARCHAR(64)  PRIMARY KEY,
