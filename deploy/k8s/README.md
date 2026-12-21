@@ -1,42 +1,38 @@
-# Kubernetes Deployment (`deploy/k8s`) — ArgoCD + Kustomize
+# Kubernetes Deployment — ArgoCD + Root Kustomize
 
-Folder ini adalah **single source of truth** untuk GitOps (ArgoCD / Rancher Fleet). Semua file yang direferensikan oleh `kustomization.yaml` berada di dalam `deploy/k8s/` sehingga kompatibel dengan default `LoadRestrictionsRootOnly` milik ArgoCD tanpa konfigurasi tambahan.
+Repository ini memakai [`kustomization.yaml`](../../kustomization.yaml) di **root repo** agar ArgoCD langsung membaca manifest yang sudah ada di file tree (`services/*/k8s/deployment.yaml`, `frontend/*/k8s/deployment.yaml`, dan `deploy/k8s/*.yaml`) tanpa duplikasi file dan tanpa melanggar `LoadRestrictionsRootOnly` milik Kustomize/ArgoCD.
+
+Karena `kustomization.yaml` ada di root, ArgoCD otomatis berjalan dalam mode Kustomize dan mengabaikan file non-K8s di root seperti `docker-compose.yml` dan `.gitlab-ci.yml`.
 
 ## 1. Pengaturan ArgoCD Application (untuk tim infra)
 
 Minta tim infra mendaftarkan ArgoCD Application dengan parameter berikut:
 - **Repository URL:** URL repo GitLab project ini
 - **Target Revision:** `dev`
-- **Path:** `deploy/k8s`
+- **Path:** `.`
 - **Destination Namespace:** namespace kamu (mis. `saeful`)
 - **Sync Policy:** Automated (`prune: true`, `selfHeal: true`)
 
-## 2. Konfigurasi Database & Secret sebelum sync
+## 2. CI Writeback (`deploy-dev` di `.gitlab-ci.yml`)
 
-1. **Edit `deploy/k8s/00-configmap.yaml`** di branch `dev`:
-   - Isi `DB_HOST`, `DB_PORT`, `DB_NAME`, dan `DB_SSLMODE` sesuai PostgreSQL yang dipakai (eksternal atau service `postgres` in-cluster).
-2. **Buat Secret `ecommerce-secrets` di Rancher** (Storage → Secrets, di namespace kamu) dengan key:
-   - `POSTGRES_USER`
-   - `POSTGRES_PASSWORD`
-   - `JWT_SECRET` (**wajib minimal 32 karakter** saat `APP_ENV=production`)
-   - `INTERNAL_JWT_SECRET` (**wajib minimal 32 karakter**, dibutuhkan saat `internal-iam-service` diaktifkan)
-
-> Jika di namespace kamu sudah ada Secret lama (misal `bookapp-db` dengan key `username`/`password` dan `ecommerce-auth` dengan key `jwt_secret`), kamu bisa langsung ganti `secretKeyRef` di `deploy/k8s/workloads/auth-service.yaml` atau buat Secret baru `ecommerce-secrets` agar semua microservice berbagi satu konvensi yang konsisten.
-
-## 3. Update `deploy-dev` di `.gitlab-ci.yml`
-
-Arahkan `sed` writeback pada stage `deploy-dev` ke folder `deploy/k8s/workloads/`:
+Tidak perlu mengubah path di `deploy-dev` — tetap langsung update manifest di file tree masing-masing service:
 
 ```yaml
-- sed -i -E "s#^([[:space:]]*image:).*#\\1 ${AUTH_IMAGE}:${IMAGE_TAG}#" deploy/k8s/workloads/auth-service.yaml
+- sed -i -E "s#^([[:space:]]*image:).*#\\1 ${AUTH_IMAGE}:${IMAGE_TAG}#" services/auth-service/k8s/deployment.yaml
 - |
   if [ -f frontend/storefront/package.json ]; then
-    sed -i -E "s#^([[:space:]]*image:).*#\\1 ${STOREFRONT_IMAGE}:${IMAGE_TAG}#" deploy/k8s/workloads/storefront-ui.yaml
+    sed -i -E "s#^([[:space:]]*image:).*#\\1 ${STOREFRONT_IMAGE}:${IMAGE_TAG}#" frontend/storefront/k8s/deployment.yaml
   fi
 ```
 
-## 4. Menambah service lain secara bertahap
+## 3. Menambah service lain secara bertahap
 
 Begitu service lain (mis. `product-catalog-service`, `order-service`, `cart-service`, dll.) sudah punya job build & push di `.gitlab-ci.yml`:
-1. Uncomment barisnya di `deploy/k8s/kustomization.yaml`.
-2. Tambahkan perintah `sed` untuk file `deploy/k8s/workloads/<service>.yaml` pada job `deploy-dev`.
+1. Uncomment baris `services/<service>/k8s/deployment.yaml` di root `kustomization.yaml`.
+2. Tambahkan perintah `sed` untuk file tersebut di job `deploy-dev`.
+
+## 4. Isi folder `deploy/k8s/`
+
+- `01-secrets.yaml` — Template Secret (jangan diaktifkan di ArgoCD jika secret asli dikelola langsung di Rancher/cluster).
+- `02-postgres.yaml` — In-cluster PostgreSQL (opsional; biarkan ter-comment di `kustomization.yaml` jika memakai DB eksternal).
+- `03-ingress.yaml` — Gateway-agnostic Ingress yang mengarahkan `/api/v1/*` dan `/internal/v1/*` langsung ke masing-masing Service.

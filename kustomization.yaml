@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# ArgoCD Application configuration:
+#   repoURL: <your-gitlab-repo-url>
+#   targetRevision: dev
+#   path: .
+#   destination.namespace: <your-assigned-namespace>
+#
+# Placed at repo root so ArgoCD's default LoadRestrictionsRootOnly allows
+# referencing services/*/k8s/ and frontend/*/k8s/ directly without duplicating
+# deployment YAMLs or using "../" parent traversal.
+#
+# Optional: uncomment to pin namespace explicitly instead of relying on
+# ArgoCD's destination.namespace.
+# namespace: saeful
+
+resources:
+  - services/auth-service/k8s/deployment.yaml
+  - frontend/storefront/k8s/deployment.yaml
+
+  # Uncomment each service once its image is built & pushed by CI:
+  # - services/product-catalog-service/k8s/deployment.yaml
+  # - services/order-service/k8s/deployment.yaml
+  # - services/cart-service/k8s/deployment.yaml
+  # - services/payment-service/k8s/deployment.yaml
+  # - services/shipping-service/k8s/deployment.yaml
+  # - services/internal-iam-service/k8s/deployment.yaml
+  # - frontend/admin-console/k8s/deployment.yaml
+
+  # Optional shared manifests under deploy/k8s/:
+  # - deploy/k8s/03-ingress.yaml
+  # - deploy/k8s/02-postgres.yaml
+  # Do NOT enable 01-secrets.yaml in ArgoCD if real secrets are managed in cluster.
+  # - deploy/k8s/01-secrets.yaml
