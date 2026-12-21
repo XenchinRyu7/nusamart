@@ -33,6 +33,6 @@ Begitu service lain (mis. `product-catalog-service`, `order-service`, `cart-serv
 
 ## 4. Isi folder `deploy/k8s/`
 
-- `01-secrets.yaml` — Template Secret (jangan diaktifkan di ArgoCD jika secret asli dikelola langsung di Rancher/cluster).
-- `02-postgres.yaml` — In-cluster PostgreSQL (opsional; biarkan ter-comment di `kustomization.yaml` jika memakai DB eksternal).
 - `03-ingress.yaml` — Gateway-agnostic Ingress yang mengarahkan `/api/v1/*` dan `/internal/v1/*` langsung ke masing-masing Service.
+- `01-secrets.yaml` — Referensi template Secret lokal (di cluster/Rancher secret dikelola langsung di namespace, tidak di-apply via ArgoCD).
+- `02-postgres.yaml` — Referensi lokal saja (tidak dipakai di `kustomization.yaml` karena cluster memakai PostgreSQL eksternal di luar Kubernetes).
