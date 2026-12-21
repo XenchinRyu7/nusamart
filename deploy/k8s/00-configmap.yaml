@@ -1,0 +1,14 @@
+# Shared non-secret runtime configuration for all NusaMart services in a single namespace.
+# Update DB_HOST / DB_NAME / DB_SSLMODE to match your target PostgreSQL instance
+# (for example your external cluster DB IP or the in-cluster `postgres` service).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nusamart-config
+  labels:
+    app.kubernetes.io/part-of: nusamart
+data:
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  DB_NAME: "postgres"
+  DB_SSLMODE: "disable"

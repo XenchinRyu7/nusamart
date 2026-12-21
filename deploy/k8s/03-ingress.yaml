@@ -1,4 +1,5 @@
-# Public Ingress: exposes storefront UI and Public API Gateway
+# Gateway-agnostic Public Ingress: routes directly to microservices & storefront-ui
+# (no custom Go API gateway — JWT verification is enforced directly by each service).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -8,13 +9,90 @@ spec:
     - host: shop.internal.local
       http:
         paths:
-          - path: /api
+          - path: /api/v1/auth
             pathType: Prefix
             backend:
               service:
-                name: public-api-gateway
+                name: auth-service
                 port:
-                  number: 8080
+                  number: 8081
+          - path: /api/v1/shops
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 8081
+          - path: /api/v1/products
+            pathType: Prefix
+            backend:
+              service:
+                name: product-catalog-service
+                port:
+                  number: 8082
+          - path: /api/v1/seller/products
+            pathType: Prefix
+            backend:
+              service:
+                name: product-catalog-service
+                port:
+                  number: 8082
+          - path: /api/v1/mitra/products
+            pathType: Prefix
+            backend:
+              service:
+                name: product-catalog-service
+                port:
+                  number: 8082
+          - path: /api/v1/orders
+            pathType: Prefix
+            backend:
+              service:
+                name: order-service
+                port:
+                  number: 8083
+          - path: /api/v1/seller/orders
+            pathType: Prefix
+            backend:
+              service:
+                name: order-service
+                port:
+                  number: 8083
+          - path: /api/v1/mitra/orders
+            pathType: Prefix
+            backend:
+              service:
+                name: order-service
+                port:
+                  number: 8083
+          - path: /api/v1/cart
+            pathType: Prefix
+            backend:
+              service:
+                name: cart-service
+                port:
+                  number: 8084
+          - path: /api/v1/payments
+            pathType: Prefix
+            backend:
+              service:
+                name: payment-service
+                port:
+                  number: 8085
+          - path: /api/v1/shipping
+            pathType: Prefix
+            backend:
+              service:
+                name: shipping-service
+                port:
+                  number: 8086
+          - path: /api/v1/seller/shipping
+            pathType: Prefix
+            backend:
+              service:
+                name: shipping-service
+                port:
+                  number: 8086
           - path: /
             pathType: Prefix
             backend:
@@ -23,7 +101,7 @@ spec:
                 port:
                   number: 80
 ---
-# Internal Back-Office Ingress: bind to private VPN/Zero-Trust ingress class only
+# Gateway-agnostic Internal Back-Office Ingress: bind to private VPN/Zero-Trust ingress class only
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -33,13 +111,83 @@ spec:
     - host: ops.nusamart.internal
       http:
         paths:
-          - path: /internal
+          - path: /internal/v1/auth
             pathType: Prefix
             backend:
               service:
-                name: internal-admin-gateway
+                name: internal-iam-service
                 port:
-                  number: 8090
+                  number: 8087
+          - path: /internal/v1/rbac
+            pathType: Prefix
+            backend:
+              service:
+                name: internal-iam-service
+                port:
+                  number: 8087
+          - path: /internal/v1/staff
+            pathType: Prefix
+            backend:
+              service:
+                name: internal-iam-service
+                port:
+                  number: 8087
+          - path: /internal/v1/audit-logs
+            pathType: Prefix
+            backend:
+              service:
+                name: internal-iam-service
+                port:
+                  number: 8087
+          - path: /internal/v1/users
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 8081
+          - path: /internal/v1/shops
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 8081
+          - path: /internal/v1/products
+            pathType: Prefix
+            backend:
+              service:
+                name: product-catalog-service
+                port:
+                  number: 8082
+          - path: /internal/v1/orders
+            pathType: Prefix
+            backend:
+              service:
+                name: order-service
+                port:
+                  number: 8083
+          - path: /internal/v1/payments
+            pathType: Prefix
+            backend:
+              service:
+                name: payment-service
+                port:
+                  number: 8085
+          - path: /internal/v1/shipments
+            pathType: Prefix
+            backend:
+              service:
+                name: shipping-service
+                port:
+                  number: 8086
+          - path: /internal/v1/shipping
+            pathType: Prefix
+            backend:
+              service:
+                name: shipping-service
+                port:
+                  number: 8086
           - path: /
             pathType: Prefix
             backend:
